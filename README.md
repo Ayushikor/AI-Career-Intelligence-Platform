@@ -6,7 +6,7 @@ An AI-powered platform that helps students prepare for careers by analyzing resu
 ## Objectives
 - Analyze resumes and extract skills.
 - Analyze job descriptions.
-- Calculate skill match and identify gaps.
+- Calculate skill match and identify skill gaps.
 - Recommend personalized learning resources.
 - Generate adaptive learning roadmaps.
 - Track learning progress.
