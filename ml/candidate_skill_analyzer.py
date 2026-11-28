@@ -5,6 +5,7 @@ from ml.skill_gap_analyzer import analyze_skill_gap
 from ml.proficiency_predictor import train_model, predict_proficiency
 from ml.job_readiness_scorer import calculate_job_readiness
 from ml.skill_recommender import recommend_skills
+from ml.learning_path_generator import generate_learning_path
 
 
 def analyze_candidate(pdf_path, job_description):
@@ -50,12 +51,23 @@ def analyze_candidate(pdf_path, job_description):
         gap_result["missing_skills"]
     )
 
+    # Extract recommended skill names
+    recommended_skills = [
+        item["skill"] for item in recommendations
+    ]
+
+    # Generate personalized learning paths
+    learning_plan = generate_learning_path(
+        recommended_skills
+    )
+
     return {
     "resume_skills": resume_skills,
     "required_skills": required_skills,
     "skill_proficiency": skill_proficiency,
     "readiness_score": readiness_score,
     "recommendations": recommendations,
+    "learning_plan": learning_plan,
     **gap_result
 }
 
@@ -111,3 +123,14 @@ for item in result["recommendations"]:
         "->",
         item["priority"]
     )
+
+
+print("\nPersonalized Learning Plans:")
+
+for skill, topics in result["learning_plan"].items():
+
+    print("\nLearning Path for", skill)
+
+    for step_number, topic in enumerate(topics, start=1):
+
+        print(step_number, ".", topic)
