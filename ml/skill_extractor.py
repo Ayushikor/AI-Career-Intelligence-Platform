@@ -13,8 +13,7 @@ SKILL_DICTIONARY = {
 ],
     "Natural Language Processing": [
         "natural language processing",
-        "nlp"
-    ],
+        "nlp"],
     "Pandas": ["pandas"],
     "NumPy": ["numpy"],
     "Scikit-learn": ["scikit-learn", "sklearn"],
@@ -24,7 +23,20 @@ SKILL_DICTIONARY = {
     "FastAPI": ["fastapi"],
     "PostgreSQL": ["postgresql", "postgres"],
     "Git": ["git"],
-    "Docker": ["docker"]
+    "Docker": ["docker"],
+    "Excel": ["excel", "microsoft excel"],
+    "Power BI": ["power bi", "powerbi"],
+    "Tableau": ["tableau"],
+    "Statistics": ["statistics", "statistical analysis"],
+    "Data Visualization": ["data visualization", "data viz"],
+    "AWS": ["aws", "amazon web services"],
+    "Java": ["java"],
+    "JavaScript": ["javascript", "js"],
+    "HTML": ["html"],
+    "CSS": ["css"],
+    "Deep Learning": ["deep learning"],
+    "Computer Vision": ["computer vision"],
+    "Big Data": ["big data"]
 }
 
 
