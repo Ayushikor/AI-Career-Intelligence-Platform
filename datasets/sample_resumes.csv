@@ -1,0 +1,12 @@
+
+resume_id,resume_text,actual_skills
+1,"Experienced in Python SQL and machine learning","Python;SQL;Machine Learning"
+2,"Worked with React JavaScript and HTML","React"
+3,"Data analyst skilled in Pandas NumPy and SQL","Pandas;NumPy;SQL;Data Analysis"
+4,"Knowledge of NLP and natural language processing","Natural Language Processing"
+5,"Built APIs using Python and FastAPI","Python;FastAPI"
+6,"Experience with Docker Git and PostgreSQL","Docker;Git;PostgreSQL"
+7,"Developed deep learning models using TensorFlow and Python","TensorFlow;Python"
+8,"Frontend developer with React and backend experience in FastAPI","React;FastAPI"
+9,"Used Scikit-learn for machine learning and data analysis","Scikit-learn;Machine Learning;Data Analysis"
+10,"Worked with Python NumPy Pandas and SQL","Python;NumPy;Pandas;SQL"

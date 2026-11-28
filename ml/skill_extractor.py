@@ -6,7 +6,11 @@ SKILL_DICTIONARY = {
     "Python": ["python"],
     "SQL": ["sql", "structured query language"],
     "Machine Learning": ["machine learning", "ml"],
-    "Data Analysis": ["data analysis", "data analytics"],
+    "Data Analysis": [
+    "data analysis",
+    "data analytics",
+    "data analyst"
+],
     "Natural Language Processing": [
         "natural language processing",
         "nlp"
