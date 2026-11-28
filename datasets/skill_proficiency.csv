@@ -1,0 +1,21 @@
+skill,experience_years,projects,assessment_score,proficiency
+Python,0.5,1,40,Beginner
+Python,1,2,55,Beginner
+Python,2,4,70,Intermediate
+Python,3,5,80,Intermediate
+Python,4,8,92,Advanced
+SQL,0.5,1,35,Beginner
+SQL,1,2,50,Beginner
+SQL,2,3,68,Intermediate
+SQL,3,5,82,Advanced
+SQL,4,7,95,Advanced
+Pandas,0.5,1,45,Beginner
+Pandas,1,2,58,Beginner
+Pandas,2,4,75,Intermediate
+Pandas,3,6,85,Advanced
+Pandas,4,8,94,Advanced
+Machine Learning,0.5,1,38,Beginner
+Machine Learning,1,2,52,Beginner
+Machine Learning,2,4,72,Intermediate
+Machine Learning,3,6,84,Advanced
+Machine Learning,4,9,96,Advanced
