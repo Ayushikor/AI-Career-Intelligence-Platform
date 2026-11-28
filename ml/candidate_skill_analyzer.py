@@ -3,6 +3,7 @@ from ml.skill_extractor import extract_skills
 from ml.job_description_analyzer import analyze_job_description
 from ml.skill_gap_analyzer import analyze_skill_gap
 from ml.proficiency_predictor import train_model, predict_proficiency
+from ml.job_readiness_scorer import calculate_job_readiness
 
 
 def analyze_candidate(pdf_path, job_description):
@@ -37,11 +38,17 @@ def analyze_candidate(pdf_path, job_description):
         resume_skills,
         required_skills
     )
+    # Calculate overall job readiness score
+    readiness_score = calculate_job_readiness(
+        match_percentage=gap_result["match_percentage"],
+        skill_proficiency=skill_proficiency
+    )
 
     return {
         "resume_skills": resume_skills,
         "required_skills": required_skills,
         "skill_proficiency": skill_proficiency,
+        "readiness_score": readiness_score,
         **gap_result
     }
 
@@ -85,3 +92,6 @@ if __name__ == "__main__":
 
         print("\nMatch Percentage:")
         print(result["match_percentage"], "%")
+
+        print("\nJob Readiness Score:")
+        print(result["readiness_score"], "/ 100")
