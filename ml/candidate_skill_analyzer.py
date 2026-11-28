@@ -4,6 +4,7 @@ from ml.job_description_analyzer import analyze_job_description
 from ml.skill_gap_analyzer import analyze_skill_gap
 from ml.proficiency_predictor import train_model, predict_proficiency
 from ml.job_readiness_scorer import calculate_job_readiness
+from ml.skill_recommender import recommend_skills
 
 
 def analyze_candidate(pdf_path, job_description):
@@ -44,13 +45,19 @@ def analyze_candidate(pdf_path, job_description):
         skill_proficiency=skill_proficiency
     )
 
+        # Generate skill recommendations
+    recommendations = recommend_skills(
+        gap_result["missing_skills"]
+    )
+
     return {
-        "resume_skills": resume_skills,
-        "required_skills": required_skills,
-        "skill_proficiency": skill_proficiency,
-        "readiness_score": readiness_score,
-        **gap_result
-    }
+    "resume_skills": resume_skills,
+    "required_skills": required_skills,
+    "skill_proficiency": skill_proficiency,
+    "readiness_score": readiness_score,
+    "recommendations": recommendations,
+    **gap_result
+}
 
 
 if __name__ == "__main__":
@@ -95,3 +102,12 @@ if __name__ == "__main__":
 
         print("\nJob Readiness Score:")
         print(result["readiness_score"], "/ 100")
+
+        print("\nSkill Recommendations:")
+
+for item in result["recommendations"]:
+    print(
+        item["skill"],
+        "->",
+        item["priority"]
+    )
