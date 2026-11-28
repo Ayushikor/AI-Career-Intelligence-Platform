@@ -1,81 +1,83 @@
+
 import pandas as pd
 
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report
 
-# Load dataset
-data = pd.read_csv("datasets/skill_proficiency.csv")
 
+# Train the proficiency prediction model
+def train_model():
 
-# Separate features and target
-X = data.drop("proficiency", axis=1)
-y = data["proficiency"]
+    # Load dataset
+    data = pd.read_csv("datasets/skill_proficiency.csv")
 
+    # Separate features and target
+    X = data.drop("proficiency", axis=1)
+    y = data["proficiency"]
 
-# Encode categorical skill column
-X = pd.get_dummies(X, columns=["skill"], dtype=int)
+    # Encode categorical skill column
+    X = pd.get_dummies(X, columns=["skill"], dtype=int)
 
+    print("\nPrepared Features:")
+    print(X.head())
 
-# Display prepared features
-print("\nPrepared Features:")
-print(X.head())
+    print("\nTarget Labels:")
+    print(y.head())
 
-# Display target labels
-print("\nTarget Labels:")
-print(y.head())
+    # Split dataset
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.2,
+        random_state=42,
+        stratify=y
+    )
 
+    print("\nTraining Data Shape:", X_train.shape)
+    print("Testing Data Shape:", X_test.shape)
 
-# Split dataset into training and testing sets
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42,
-    stratify=y
-)
+    # Create and train model
+    model = RandomForestClassifier(
+        n_estimators=100,
+        random_state=42
+    )
 
+    model.fit(X_train, y_train)
 
-print("\nTraining Data Shape:", X_train.shape)
-print("Testing Data Shape:", X_test.shape)
+    # Evaluate model
+    y_pred = model.predict(X_test)
 
-# Create Random Forest model
-model = RandomForestClassifier(
-    n_estimators=100,
-    random_state=42
-)
+    accuracy = accuracy_score(y_test, y_pred)
 
+    print("\nActual Values:")
+    print(list(y_test))
 
-# Train the model
-model.fit(X_train, y_train)
+    print("\nPredicted Values:")
+    print(list(y_pred))
 
+    print("\nModel Accuracy:")
+    print(f"{accuracy * 100:.2f}%")
 
-# Predict proficiency levels
-y_pred = model.predict(X_test)
+    print("\nClassification Report:")
+    print(classification_report(
+        y_test,
+        y_pred,
+        zero_division=0
+    ))
 
+    return model, X.columns
 
-# Calculate accuracy
-accuracy = accuracy_score(y_test, y_pred)
-
-
-print("\nActual Values:")
-print(list(y_test))
-
-print("\nPredicted Values:")
-print(list(y_pred))
-
-print("\nModel Accuracy:")
-print(f"{accuracy * 100:.2f}%")
-
-
-# Classification report
-print("\nClassification Report:")
-print(classification_report(y_test, y_pred, zero_division=0))
 
 # Predict proficiency for a new candidate
-
-def predict_proficiency(skill, experience_years,
-                        projects, assessment_score):
+def predict_proficiency(
+    skill,
+    experience_years,
+    projects,
+    assessment_score,
+    model,
+    feature_columns
+):
 
     candidate = pd.DataFrame([{
         "skill": skill,
@@ -93,7 +95,7 @@ def predict_proficiency(skill, experience_years,
 
     # Match training feature columns
     candidate = candidate.reindex(
-        columns=X.columns,
+        columns=feature_columns,
         fill_value=0
     )
 
@@ -102,14 +104,20 @@ def predict_proficiency(skill, experience_years,
     return prediction[0]
 
 
-# Test with a new candidate
-new_prediction = predict_proficiency(
-    skill="Python",
-    experience_years=2,
-    projects=4,
-    assessment_score=75
-)
+# Run training and testing only when this file is executed directly
+if __name__ == "__main__":
 
-print("\nNew Candidate Prediction:")
-print("Skill: Python")
-print("Predicted Proficiency:", new_prediction)
+    model, feature_columns = train_model()
+
+    new_prediction = predict_proficiency(
+        skill="Python",
+        experience_years=2,
+        projects=4,
+        assessment_score=75,
+        model=model,
+        feature_columns=feature_columns
+    )
+
+    print("\nNew Candidate Prediction:")
+    print("Skill: Python")
+    print("Predicted Proficiency:", new_prediction)

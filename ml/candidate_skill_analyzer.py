@@ -2,20 +2,21 @@ from ml.pdf_extractor import extract_text_from_pdf
 from ml.skill_extractor import extract_skills
 from ml.job_description_analyzer import analyze_job_description
 from ml.skill_gap_analyzer import analyze_skill_gap
-from ml.proficiency_predictor import predict_proficiency
+from ml.proficiency_predictor import train_model, predict_proficiency
 
 
 def analyze_candidate(pdf_path, job_description):
 
-    # Extract resume text
     resume_text = extract_text_from_pdf(pdf_path)
 
     if not resume_text.strip():
         print("Could not extract text from resume.")
         return None
 
-    # Extract candidate skills
     resume_skills = extract_skills(resume_text)
+
+    # Train the proficiency model once
+    model, feature_columns = train_model()
 
     # Predict proficiency for each candidate skill
     skill_proficiency = {}
@@ -25,13 +26,13 @@ def analyze_candidate(pdf_path, job_description):
             skill=skill,
             experience_years=2,
             projects=4,
-            assessment_score=75
+            assessment_score=75,
+            model=model,
+            feature_columns=feature_columns
         )
 
-    # Extract job-required skills
     required_skills = analyze_job_description(job_description)
 
-    # Compare candidate skills with job requirements
     gap_result = analyze_skill_gap(
         resume_skills,
         required_skills
@@ -62,7 +63,6 @@ if __name__ == "__main__":
     result = analyze_candidate(pdf_path, job_description)
 
     if result:
-
         print("\nCandidate Analysis Results")
 
         print("\nResume Skills:")
