@@ -6,6 +6,12 @@ from ml.proficiency_predictor import train_model, predict_proficiency
 from ml.job_readiness_scorer import calculate_job_readiness
 from ml.skill_recommender import recommend_skills
 from ml.learning_path_generator import generate_learning_path
+from ml.learning_progress_tracker import (
+    track_learning_progress,
+    mark_topic_completed,
+    calculate_overall_progress,
+    generate_progress_summary
+)
 
 
 def analyze_candidate(pdf_path, job_description):
@@ -34,19 +40,22 @@ def analyze_candidate(pdf_path, job_description):
             feature_columns=feature_columns
         )
 
+    # Analyze job description
     required_skills = analyze_job_description(job_description)
 
+    # Analyze skill gaps
     gap_result = analyze_skill_gap(
         resume_skills,
         required_skills
     )
+
     # Calculate overall job readiness score
     readiness_score = calculate_job_readiness(
         match_percentage=gap_result["match_percentage"],
         skill_proficiency=skill_proficiency
     )
 
-        # Generate skill recommendations
+    # Generate skill recommendations
     recommendations = recommend_skills(
         gap_result["missing_skills"]
     )
@@ -61,15 +70,40 @@ def analyze_candidate(pdf_path, job_description):
         recommended_skills
     )
 
-    return {
-    "resume_skills": resume_skills,
-    "required_skills": required_skills,
-    "skill_proficiency": skill_proficiency,
-    "readiness_score": readiness_score,
-    "recommendations": recommendations,
-    "learning_plan": learning_plan,
-    **gap_result
+    # Initialize completed topics
+    completed_topics = {
+    "Excel": ["Excel Basics"]
 }
+
+    # Track progress for each skill
+    progress_report = track_learning_progress(
+        learning_plan,
+        completed_topics
+    )
+
+    # Calculate overall learning progress
+    overall_progress = calculate_overall_progress(
+        learning_plan,
+        completed_topics
+    )
+
+    # Generate progress summary
+    progress_summary = generate_progress_summary(
+        progress_report
+    )
+
+    return {
+        "resume_skills": resume_skills,
+        "required_skills": required_skills,
+        "skill_proficiency": skill_proficiency,
+        "readiness_score": readiness_score,
+        "recommendations": recommendations,
+        "learning_plan": learning_plan,
+        "progress_report": progress_report,
+        "overall_progress": overall_progress,
+        "progress_summary": progress_summary,
+        **gap_result
+    }
 
 
 if __name__ == "__main__":
@@ -89,7 +123,8 @@ if __name__ == "__main__":
     result = analyze_candidate(pdf_path, job_description)
 
     if result:
-        print("\nCandidate Analysis Results")
+
+        print("\n===== Candidate Analysis Results =====")
 
         print("\nResume Skills:")
         print(result["resume_skills"])
@@ -115,22 +150,51 @@ if __name__ == "__main__":
         print("\nJob Readiness Score:")
         print(result["readiness_score"], "/ 100")
 
-        print("\nSkill Recommendations:")
+        print("\n===== Skill Recommendations =====")
 
-for item in result["recommendations"]:
-    print(
-        item["skill"],
-        "->",
-        item["priority"]
-    )
+        for item in result["recommendations"]:
+            print(
+                item["skill"],
+                "->",
+                item["priority"]
+            )
 
+        print("\n===== Personalized Learning Plans =====")
 
-print("\nPersonalized Learning Plans:")
+        for skill, topics in result["learning_plan"].items():
 
-for skill, topics in result["learning_plan"].items():
+            print("\nLearning Path for", skill)
 
-    print("\nLearning Path for", skill)
+            for step_number, topic in enumerate(topics, start=1):
+                print(step_number, ".", topic)
 
-    for step_number, topic in enumerate(topics, start=1):
+        print("\n===== Learning Progress by Skill =====")
 
-        print(step_number, ".", topic)
+        for skill, data in result["progress_report"].items():
+
+            print("\nSkill:", skill)
+            print("Progress:", data["progress_percentage"], "%")
+            print("Completed:", data["completed_topics"])
+            print("Total Topics:", data["total_topics"])
+            print("Remaining:", data["remaining_topics"])
+
+        print("\n===== Overall Learning Progress =====")
+
+        overall = result["overall_progress"]
+
+        print("Completed Topics:", overall["completed_topics"])
+        print("Total Topics:", overall["total_topics"])
+        print("Overall Progress:", overall["overall_progress"], "%")
+
+        print("\n===== Learning Status Summary =====")
+
+        for skill, data in result["progress_summary"].items():
+
+            print(
+                skill,
+                "->",
+                data["status"],
+                "(",
+                data["progress"],
+                "%)"
+            )
