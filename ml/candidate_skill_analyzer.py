@@ -71,9 +71,7 @@ def analyze_candidate(pdf_path, job_description):
     )
 
     # Initialize completed topics
-    completed_topics = {
-    "Excel": ["Excel Basics"]
-}
+    completed_topics = {}
 
     # Track progress for each skill
     progress_report = track_learning_progress(
