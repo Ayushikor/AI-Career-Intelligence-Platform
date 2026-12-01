@@ -1,7 +1,22 @@
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 import tempfile
 import os
+import json
+from backend import crud
+from backend.database import get_db
 from ml.candidate_skill_analyzer import analyze_candidate
+from ml.mock_interview_generator import generate_interview_questions
+
+from pydantic import BaseModel
+
+from ml.learning_progress_tracker import (
+    mark_topic_completed,
+    track_learning_progress,
+    calculate_overall_progress,
+    generate_progress_summary
+)
 
 # Create FastAPI application
 app = FastAPI(
@@ -9,6 +24,18 @@ app = FastAPI(
     description="An AI-powered career analysis and adaptive learning platform",
     version="1.0.0"
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class TopicCompletionRequest(BaseModel):
+    skill: str
+    topic: str
 
 
 @app.get("/")
@@ -54,7 +81,8 @@ def candidate_analysis():
 @app.post("/upload-resume")
 async def upload_resume(
     resume: UploadFile = File(...),
-    job_description: str = Form(...)
+    job_description: str = Form(...),
+    db: Session = Depends(get_db)
 ):
     # Check whether the uploaded file is a PDF
     if not resume.filename or not resume.filename.lower().endswith(".pdf"):
@@ -100,9 +128,141 @@ async def upload_resume(
                 detail="Could not analyze the uploaded resume."
             )
 
-        return result
+        saved_candidate = crud.create_candidate(
+            db=db,
+            filename=resume.filename,
+            resume_skills=result["resume_skills"],
+            required_skills=result["required_skills"],
+            match_percentage=result["match_percentage"],
+            readiness_score=result["readiness_score"],
+            analysis_result=result
+        )
+
+        return {
+            **result,
+            "candidate_id": saved_candidate.id
+        }
 
     finally:
         # Delete the temporary PDF after analysis
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
+
+
+@app.get("/candidates")
+def list_candidates(db: Session = Depends(get_db)):
+    return crud.get_candidates(db)
+
+
+@app.get("/candidates/{candidate_id}/analysis")
+def get_candidate_analysis(
+    candidate_id: int,
+    db: Session = Depends(get_db)
+):
+    saved_analysis = crud.get_candidate_analysis(
+        db,
+        candidate_id
+    )
+
+    if saved_analysis is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No detailed analysis exists for this candidate."
+        )
+
+    return json.loads(saved_analysis.analysis_json)
+
+
+@app.put("/candidates/{candidate_id}/progress")
+def complete_learning_topic(
+    candidate_id: int,
+    request: TopicCompletionRequest,
+    db: Session = Depends(get_db)
+):
+    saved_analysis = crud.get_candidate_analysis(db, candidate_id)
+
+    if saved_analysis is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No detailed analysis exists for this candidate."
+        )
+
+    analysis = json.loads(saved_analysis.analysis_json)
+
+    learning_plan = analysis.get("learning_plan", {})
+
+    if request.skill not in learning_plan:
+        raise HTTPException(
+            status_code=400,
+            detail="Skill was not found in this learning plan."
+        )
+
+    if request.topic not in learning_plan[request.skill]:
+        raise HTTPException(
+            status_code=400,
+            detail="Topic was not found for this skill."
+        )
+
+    completed_topics = analysis.get("completed_topics", {})
+
+    completed_topics = mark_topic_completed(
+        request.skill,
+        request.topic,
+        learning_plan,
+        completed_topics
+    )
+
+    analysis["completed_topics"] = completed_topics
+
+    progress_report = track_learning_progress(
+        learning_plan,
+        completed_topics
+    )
+
+    analysis["progress_report"] = progress_report
+    analysis["overall_progress"] = calculate_overall_progress(
+        learning_plan,
+        completed_topics
+    )
+    analysis["progress_summary"] = generate_progress_summary(
+        progress_report
+    )
+
+    crud.update_candidate_analysis(
+        db,
+        candidate_id,
+        analysis
+    )
+
+    return {
+        "message": "Learning topic marked as completed.",
+        "progress_report": analysis["progress_report"],
+        "overall_progress": analysis["overall_progress"],
+        "progress_summary": analysis["progress_summary"]
+    }
+
+
+@app.get("/candidates/{candidate_id}/interview-questions")
+def get_interview_questions(
+    candidate_id: int,
+    db: Session = Depends(get_db)
+):
+    saved_analysis = crud.get_candidate_analysis(db, candidate_id)
+
+    if saved_analysis is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No detailed analysis exists for this candidate."
+        )
+
+    analysis = json.loads(saved_analysis.analysis_json)
+
+    missing_skills = analysis.get("missing_skills", [])
+
+    questions = generate_interview_questions(missing_skills)
+
+    return {
+        "candidate_id": candidate_id,
+        "focus_skills": missing_skills,
+        "questions": questions
+    }
