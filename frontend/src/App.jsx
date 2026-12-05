@@ -17,7 +17,7 @@ function App() {
     }
 
     const formData = new FormData()
-    formData.append('file', resume)
+    formData.append('resume', resume)
     formData.append('job_description', jobDescription)
 
     try {
@@ -35,9 +35,16 @@ function App() {
 
       const data = await response.json()
 
-      if (!response.ok) {
-        throw new Error(data.detail || 'Resume analysis failed.')
-      }
+if (!response.ok) {
+  const errorMessage =
+    typeof data.detail === 'string'
+      ? data.detail
+      : Array.isArray(data.detail)
+        ? data.detail.map((item) => item.msg || JSON.stringify(item)).join(', ')
+        : JSON.stringify(data.detail || 'Resume analysis failed.')
+
+  throw new Error(errorMessage)
+}
 
       setAnalysis(data)
     } catch (err) {
@@ -96,7 +103,9 @@ function App() {
           <div className="bg-white p-6 rounded-xl shadow-sm">
             <p className="text-slate-500">Learning Progress</p>
             <h3 className="text-3xl font-bold text-purple-600 mt-3">
-              {analysis ? `${analysis.overall_progress}%` : '—'}
+              {analysis
+  ? `${analysis.overall_progress?.overall_progress ?? 0}%`
+  : '—'}
             </h3>
           </div>
 
@@ -242,6 +251,7 @@ function App() {
             Object.entries(analysis.progress_report || {}).map(
               ([skill, progress]) => (
                 <div key={skill} className="mb-5">
+
                   <div className="flex justify-between mb-2">
                     <p className="text-slate-700 font-medium">{skill}</p>
                     <p className="text-slate-500">
@@ -257,12 +267,13 @@ function App() {
                       }}
                     />
                   </div>
+
                 </div>
               )
             )
           ) : (
             <p className="text-slate-500">
-              Upload your resume to generate your personalized learning progress.
+              Upload your resume to generate your learning progress.
             </p>
           )}
 
