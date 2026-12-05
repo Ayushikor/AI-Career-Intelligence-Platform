@@ -1,15 +1,17 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
+
 import tempfile
 import os
 import json
-from backend import crud
+
+from backend import crud, models
 from backend.database import get_db
+
 from ml.candidate_skill_analyzer import analyze_candidate
 from ml.mock_interview_generator import generate_interview_questions
-
-from pydantic import BaseModel
 
 from ml.learning_progress_tracker import (
     mark_topic_completed,
@@ -78,6 +80,7 @@ def candidate_analysis():
     return result
 
 
+
 @app.post("/upload-resume")
 async def upload_resume(
     resume: UploadFile = File(...),
@@ -119,7 +122,7 @@ async def upload_resume(
             temp_file.write(contents)
             temp_path = temp_file.name
 
-        # Analyze the uploaded resume against the job description
+        # Analyze the uploaded resume
         result = analyze_candidate(temp_path, job_description)
 
         if result is None:
@@ -128,6 +131,7 @@ async def upload_resume(
                 detail="Could not analyze the uploaded resume."
             )
 
+        # Save the candidate and complete analysis in the database
         saved_candidate = crud.create_candidate(
             db=db,
             filename=resume.filename,
@@ -138,20 +142,16 @@ async def upload_resume(
             analysis_result=result
         )
 
-        return {
-            **result,
-            "candidate_id": saved_candidate.id
-        }
+        # Include the database ID in the API response
+        result["candidate_id"] = saved_candidate.id
+
+        return result
 
     finally:
         # Delete the temporary PDF after analysis
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
 
-
-@app.get("/candidates")
-def list_candidates(db: Session = Depends(get_db)):
-    return crud.get_candidates(db)
 
 
 @app.get("/candidates/{candidate_id}/analysis")
