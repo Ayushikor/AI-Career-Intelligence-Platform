@@ -1,306 +1,184 @@
+
 # AI Career Intelligence & Adaptive Learning Platform
 
-An AI-powered career intelligence platform that analyzes resumes against job descriptions, identifies skill gaps, evaluates job readiness, and generates personalized learning roadmaps to help candidates improve their employability.
+An AI-powered career development platform that analyzes resumes, identifies skill gaps, evaluates job readiness, recommends skills, generates personalized learning paths, tracks learning progress, and provides AI-assisted interview preparation.
 
-## 🚀 Project Overview
+## 🚀 Project Status
 
-The **AI Career Intelligence & Adaptive Learning Platform** aims to bridge the gap between a candidate's existing skills and the skills demanded by the job market.
+**Estimated completion: 80% — Functional Prototype**
 
-The platform analyzes a candidate's resume, compares their skills with job requirements, identifies missing skills, estimates proficiency levels, calculates a job-readiness score, and recommends a structured learning path.
+Core workflows have been implemented and tested. Further ML validation, security improvements, automated testing, and deployment work remain.
 
-## 🎯 Objectives
+## ✨ Features
 
-- Automate resume skill extraction.
-- Analyze job descriptions to identify required skills.
+### 1. Resume Analysis
+- Upload PDF resumes.
+- Extract resume text.
+- Identify technical skills.
+
+### 2. Job Description Analysis
+- Extract required skills from job descriptions.
+- Compare candidate skills with job requirements.
 - Identify matched, missing, and additional skills.
-- Calculate candidate-job skill match percentage.
-- Predict skill proficiency levels.
-- Calculate an overall job-readiness score.
-- Recommend skills based on identified skill gaps.
-- Generate personalized learning roadmaps.
-- Track learning progress.
-- Provide REST APIs for future frontend integration.
 
-## ✨ Features Implemented
+### 3. Career Intelligence
+- Predict skill proficiency using machine learning.
+- Calculate job-readiness scores.
+- Recommend skills based on identified gaps.
 
-### 1. Resume PDF Extraction
-Extract text from PDF resumes using Python PDF processing tools.
+### 4. Adaptive Learning
+- Generate personalized learning paths.
+- Track completed and remaining topics.
+- Calculate skill-level and overall progress.
+- Persist learning progress in SQLite.
 
-### 2. Skill Extraction
-Identify technical and professional skills using a dictionary-based NLP approach with regular expressions and alias matching.
+### 5. AI Interview Preparation
+- Generate interview questions based on skill gaps.
+- Evaluate candidate answers using Ollama and Llama 3.2.
+- Provide scores, feedback, strengths, improvements, and suggested answers.
 
-### 3. Job Description Analysis
-Extract relevant skills and requirements from job descriptions.
-
-### 4. Skill Gap Analysis
-Compare resume skills against job requirements and identify:
-
-- Matched skills
-- Missing skills
-- Additional skills
-- Skill match percentage
-
-### 5. Skill Proficiency Prediction
-Predict skill proficiency levels:
-
-- Beginner
-- Intermediate
-- Advanced
-
-Using a Machine Learning classification model.
-
-### 6. Job Readiness Scoring
-Calculate a candidate's job-readiness score using skill match and estimated proficiency.
-
-### 7. Skill Recommendations
-Recommend missing skills with priority levels to help candidates focus on the most important areas.
-
-### 8. Personalized Learning Path Generation
-Generate structured learning roadmaps with ordered topics and practical projects for recommended skills.
-
-### 9. Learning Progress Tracking
-Track completed topics, remaining topics, skill-level progress, and overall learning progress.
-
-### 10. REST API
-Built using FastAPI.
-
-Available endpoints:
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Welcome endpoint |
-| GET | `/health` | API health check |
-| GET | `/analyze-candidate` | Analyze a sample resume against a predefined job description |
-| POST | `/upload-resume` | Upload a PDF resume and job description for analysis |
-
-Interactive API documentation is available through Swagger UI.
+### 6. Interactive Dashboard
+- React-based frontend.
+- Resume upload and analysis.
+- Skill-gap and job-readiness results.
+- Interactive learning progress.
+- Interview preparation and evaluation.
 
 ## 🛠️ Technology Stack
 
-| Category | Technologies |
+| Area | Technologies |
 |---|---|
-| Programming Language | Python |
-| Data Analysis | Pandas, NumPy |
+| Programming | Python, JavaScript |
+| Data Processing | Pandas, NumPy |
 | Machine Learning | Scikit-learn |
 | NLP | Regex-based skill extraction |
 | PDF Processing | pdfplumber |
-| Backend | FastAPI |
-| API Server | Uvicorn |
-| Database | SQLite |
-| ORM | SQLAlchemy |
+| AI Model | Ollama, Llama 3.2 |
+| Backend | FastAPI, Pydantic |
+| Database | SQLite, SQLAlchemy |
+| Frontend | React, Vite |
+| Styling | Tailwind CSS, CSS |
 | Version Control | Git, GitHub |
 
-## 📂 Project Structure
+## 📁 Project Structure
 
 ```text
 AI-Career-Intelligence-Platform/
-│
 ├── backend/
-│   ├── main.py
-│   ├── database.py
-│   ├── models.py
-│   └── crud.py
-│
 ├── datasets/
-│   ├── sample_resumes.csv
-│   ├── skill_proficiency.csv
-│   └── sample resume PDFs
-│
-├── ml/
-│   ├── skill_extractor.py
-│   ├── pdf_extractor.py
-│   ├── job_description_analyzer.py
-│   ├── skill_gap_analyzer.py
-│   ├── proficiency_predictor.py
-│   ├── resume_job_analyzer.py
-│   ├── candidate_skill_analyzer.py
-│   ├── job_readiness_scorer.py
-│   ├── skill_recommender.py
-│   ├── learning_path_generator.py
-│   └── learning_progress_tracker.py
-│
-├── tests/
-│   └── test_skill_extractor.py
-│
-├── frontend/
-├── notebooks/
-├── models/
 ├── docs/
+│   └── PROJECT_REVIEW.md
+├── frontend/
+├── ml/
+├── models/
+├── notebooks/
+├── tests/
 ├── requirements.txt
-├── README.md
-└── .gitignore
+└── README.md
 ```
 
 ## ⚙️ Installation and Setup
 
-### 1. Clone the Repository
+### Prerequisites
+- Python
+- Node.js and npm
+- Git
+- Ollama
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Ayushikor/AI-Career-Intelligence-Platform.git
-```
-
-### 2. Navigate to the Project Directory
-
-```bash
 cd AI-Career-Intelligence-Platform
 ```
 
-### 3. Create a Virtual Environment
-
-```bash
-python -m venv venv
-```
-
-### 4. Activate the Virtual Environment
-
-Windows PowerShell:
+### 2. Create a virtual environment
 
 ```powershell
+python -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
-### 5. Install Dependencies
+### 3. Install Python dependencies
 
-```bash
-pip install pandas numpy scikit-learn pdfplumber fastapi uvicorn python-multipart sqlalchemy
+```powershell
+pip install -r requirements.txt
 ```
 
-### 6. Run the Backend Server
+### 4. Set up the AI model
 
-```bash
-uvicorn backend.main:app --reload
+Install Ollama, then run:
+
+```powershell
+ollama pull llama3.2:3b
 ```
 
-The API will be available at:
+Make sure Ollama is running before using interview-answer evaluation.
 
-```text
-http://127.0.0.1:8000
+### 5. Start the backend
+
+From the project root:
+
+```powershell
+python -m uvicorn backend.main:app --reload
 ```
 
-### 7. Access API Documentation
+Backend: http://127.0.0.1:8000
 
-Open the following URL in your browser:
+API documentation: http://127.0.0.1:8000/docs
 
-```text
-http://127.0.0.1:8000/docs
+### 6. Start the frontend
+
+Open another terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-Use Swagger UI to test the API endpoints, including resume uploads.
+Open the local URL displayed by Vite, usually:
 
-## 📊 Example Analysis
-
-Example candidate analysis:
-
-| Metric | Result |
-|---|---:|
-| Resume skills identified | 6 |
-| Job-required skills | 11 |
-| Matched skills | 6 |
-| Missing skills | 5 |
-| Skill match percentage | 54.55% |
-| Job readiness score | 59.4/100 |
-
-Example matched skills:
-
-- Python
-- SQL
-- Machine Learning
-- Data Analysis
-- Pandas
-- NumPy
-
-Example missing skills:
-
-- Excel
-- Power BI
-- Statistics
-- Tableau
-- Data Visualization
-
-Example learning recommendations:
-
-- Excel — High Priority
-- Power BI — High Priority
-- Statistics — High Priority
-- Data Visualization — Medium Priority
-- Tableau — Medium Priority
+http://localhost:5173/
 
 ## 🧪 Testing
 
-Run the skill extractor evaluation:
+Run the skill extraction evaluation:
 
-```bash
+```powershell
 python -m tests.test_skill_extractor
 ```
 
-Run individual modules:
+Use the Swagger documentation to test the backend API endpoints.
 
-```bash
-python -m ml.skill_extractor
-python -m ml.pdf_extractor
-python -m ml.job_description_analyzer
-python -m ml.skill_gap_analyzer
-python -m ml.proficiency_predictor
-python -m ml.job_readiness_scorer
-python -m ml.skill_recommender
-python -m ml.learning_path_generator
-python -m ml.learning_progress_tracker
-python -m ml.candidate_skill_analyzer
-```
+## 📊 Current Limitations
 
-## 🗺️ Development Roadmap
-
-- [x] Resume PDF extraction
-- [x] Skill extraction
-- [x] Job description skill analysis
-- [x] Skill gap analysis
-- [x] Proficiency prediction prototype
-- [x] Job readiness scoring
-- [x] Skill recommendation engine
-- [x] Learning path generation
-- [x] Learning progress tracking
-- [x] FastAPI backend
-- [x] Resume upload API
-- [x] SQLite database configuration
-- [x] Candidate database model
-- [x] Candidate CRUD functions
-- [ ] Integrate database persistence into API endpoints
-- [ ] Candidate retrieval API
-- [ ] Candidate-specific analysis history
-- [ ] Frontend development using React
-- [ ] Interactive analytics dashboard
-- [ ] Persistent learning progress
-- [ ] Advanced NLP-based skill extraction
-- [ ] Improved proficiency prediction using real-world datasets
-- [ ] Docker deployment
-
-## ⚠️ Current Limitations
-
-- Skill extraction currently uses a predefined skill dictionary and regex matching.
-- Proficiency prediction uses a small synthetic dataset and placeholder candidate inputs.
-- Learning paths are currently predefined templates.
-- Skill recommendation priorities are manually configured.
-- Job-readiness scoring weights are prototype values and have not been validated on real-world hiring data.
-- Database configuration and candidate CRUD functions have been created; API persistence integration is still in progress.
-- The frontend is under development.
+- Some ML components use small synthetic datasets and require real-world validation.
+- Some proficiency prediction inputs are placeholders.
+- Job-readiness scoring uses prototype weights.
+- Interview evaluation requires broader consistency testing.
+- Authentication, production security, and deployment are still pending.
 
 ## 🔮 Future Enhancements
 
-- Semantic skill extraction using NLP and transformer models.
-- Real-time job market skill demand analysis.
-- Integration with external job platforms.
-- AI-powered adaptive learning recommendations.
-- Candidate profiles and authentication.
-- Interactive learning analytics dashboard.
-- Persistent learning history.
-- Cloud deployment and scalability.
+- User registration and authentication.
+- Larger and more representative ML datasets.
+- Improved model training and validation.
+- Integration with real learning resources.
+- Expanded automated testing.
+- Docker-based deployment.
+- Production database and security improvements.
+
+## 📚 Documentation
+
+See [Project Review](docs/PROJECT_REVIEW.md) for the implementation status and remaining development work.
+
+## ⚠️ Disclaimer
+
+This project is an educational functional prototype. Machine learning predictions and AI-generated interview feedback should not be treated as definitive career or hiring decisions.
 
 ## 👩‍💻 Author
 
 **Ayushi**
 
-GitHub: [Ayushikor](https://github.com/Ayushikor)
-
-## 📄 License
-
-This project is currently developed for educational and portfolio purposes.
+GitHub: https://github.com/Ayushikor/AI-Career-Intelligence-Platform
