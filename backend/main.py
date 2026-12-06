@@ -12,6 +12,7 @@ from backend.database import get_db
 
 from ml.candidate_skill_analyzer import analyze_candidate
 from ml.mock_interview_generator import generate_interview_questions
+from ml.interview_answer_evaluator import evaluate_interview_answer
 
 from ml.learning_progress_tracker import (
     mark_topic_completed,
@@ -38,6 +39,11 @@ app.add_middleware(
 class TopicCompletionRequest(BaseModel):
     skill: str
     topic: str
+
+class InterviewAnswerRequest(BaseModel):
+    question: str
+    answer: str
+    skill: str
 
 
 @app.get("/")
@@ -266,3 +272,38 @@ def get_interview_questions(
         "focus_skills": missing_skills,
         "questions": questions
     }
+
+
+@app.post("/evaluate-interview-answer")
+def evaluate_answer(request: InterviewAnswerRequest):
+
+    if not request.question.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Interview question cannot be empty."
+        )
+
+    if not request.answer.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Interview answer cannot be empty."
+        )
+
+    try:
+        evaluation = evaluate_interview_answer(
+            question=request.question,
+            answer=request.answer,
+            skill=request.skill
+        )
+
+        return {
+            "skill": request.skill,
+            "question": request.question,
+            "evaluation": evaluation
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Interview evaluation failed: {str(error)}"
+        )

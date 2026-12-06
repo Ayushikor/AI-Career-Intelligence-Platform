@@ -11,7 +11,11 @@ function App() {
   const [error, setError] = useState('')
   const [progressLoading, setProgressLoading] = useState(false)
   const [interviewLoading, setInterviewLoading] = useState(false)
+  const [interviewAnswers, setInterviewAnswers] = useState({})
+  const [answerEvaluations, setAnswerEvaluations] = useState({})
+  const [evaluatingQuestion, setEvaluatingQuestion] = useState(null)
 
+  // Analyze the uploaded resume
   const handleAnalyze = async (event) => {
     event.preventDefault()
 
@@ -24,6 +28,8 @@ function App() {
     setError('')
     setAnalysis(null)
     setInterviewQuestions([])
+    setInterviewAnswers({})
+    setAnswerEvaluations({})
 
     const formData = new FormData()
     formData.append('resume', resume)
@@ -50,6 +56,7 @@ function App() {
     }
   }
 
+  // Fetch interview questions for the candidate
   const fetchInterviewQuestions = async (candidateId) => {
     if (!candidateId) return
 
@@ -74,6 +81,52 @@ function App() {
     }
   }
 
+  // Evaluate an interview answer using the AI backend
+  const handleEvaluateAnswer = async (question, skill, index) => {
+    const answer = interviewAnswers[index]?.trim()
+
+    if (!answer) {
+      setError('Please write your answer before submitting.')
+      return
+    }
+
+    setEvaluatingQuestion(index)
+    setError('')
+
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/evaluate-interview-answer',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            question,
+            answer,
+            skill,
+          }),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Answer evaluation failed.')
+      }
+
+      setAnswerEvaluations((previous) => ({
+        ...previous,
+        [index]: data.evaluation,
+      }))
+    } catch (err) {
+      setError(err.message || 'Could not evaluate your answer.')
+    } finally {
+      setEvaluatingQuestion(null)
+    }
+  }
+
+  // Complete a learning topic and refresh saved progress
   const handleTopicCompletion = async (skill, topic, checked) => {
     if (!analysis?.candidate_id) {
       setError('Please analyze a resume first.')
@@ -89,11 +142,15 @@ function App() {
     setError('')
 
     try {
+      const candidateId = analysis.candidate_id
+
       const response = await fetch(
-        `http://127.0.0.1:8000/candidates/${analysis.candidate_id}/progress`,
+        `http://127.0.0.1:8000/candidates/${candidateId}/progress`,
         {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({ skill, topic }),
         }
       )
@@ -104,12 +161,24 @@ function App() {
         throw new Error(data.detail || 'Could not update progress.')
       }
 
+      // Get the latest saved analysis from the backend
+      const analysisResponse = await fetch(
+        `http://127.0.0.1:8000/candidates/${candidateId}/analysis`
+      )
+
+      const latestAnalysis = await analysisResponse.json()
+
+      if (!analysisResponse.ok) {
+        throw new Error(
+          'Progress was saved, but the dashboard could not refresh.'
+        )
+      }
+
+      // Update the dashboard with the latest saved data
       setAnalysis((previous) => ({
         ...previous,
-        completed_topics: data.completed_topics,
-        progress_report: data.progress_report,
-        overall_progress: data.overall_progress,
-        progress_summary: data.progress_summary,
+        ...latestAnalysis,
+        candidate_id: candidateId,
       }))
     } catch (err) {
       setError(err.message || 'Could not update progress.')
@@ -118,6 +187,7 @@ function App() {
     }
   }
 
+  // Calculate overall learning progress
   const overallProgress =
     typeof analysis?.overall_progress === 'number'
       ? analysis.overall_progress
@@ -130,6 +200,7 @@ function App() {
         <p>Track your skills, career readiness, and learning progress.</p>
       </header>
 
+      {/* Dashboard statistics */}
       {analysis && (
         <section className="stats-grid">
           <div className="stat-card">
@@ -149,6 +220,7 @@ function App() {
         </section>
       )}
 
+      {/* Resume upload form */}
       <section className="analysis-section">
         <h2>Analyze Your Resume</h2>
         <p>
@@ -158,6 +230,7 @@ function App() {
 
         <form onSubmit={handleAnalyze}>
           <label htmlFor="resume">Upload Resume (PDF)</label>
+
           <input
             id="resume"
             type="file"
@@ -166,6 +239,7 @@ function App() {
           />
 
           <label htmlFor="jobDescription">Job Description</label>
+
           <textarea
             id="jobDescription"
             value={jobDescription}
@@ -184,10 +258,12 @@ function App() {
 
       {analysis && (
         <>
+          {/* Resume analysis results */}
           <section className="results-section">
             <h2>Your Resume Analysis Results</h2>
 
             <h3>Skills Found in Your Resume</h3>
+
             <div className="skill-list">
               {analysis.resume_skills?.map((skill) => (
                 <span className="skill-tag" key={skill}>
@@ -197,6 +273,7 @@ function App() {
             </div>
 
             <h3>Missing Skills</h3>
+
             <div className="skill-list">
               {analysis.missing_skills?.length > 0 ? (
                 analysis.missing_skills.map((skill) => (
@@ -210,6 +287,7 @@ function App() {
             </div>
 
             <h3>Skill Recommendations</h3>
+
             {analysis.recommendations?.map((item) => (
               <div className="recommendation-item" key={item.skill}>
                 <strong>{item.skill}</strong>
@@ -218,6 +296,7 @@ function App() {
             ))}
           </section>
 
+          {/* Interactive learning roadmap */}
           <section className="learning-section">
             <h2>Your Interactive Learning Journey</h2>
             <p>Complete each topic to track your learning progress.</p>
@@ -235,6 +314,7 @@ function App() {
                 return (
                   <div className="learning-card" key={skill}>
                     <h3>{skill}</h3>
+
                     <p>{skillProgress.toFixed(2)}% completed</p>
 
                     <progress value={skillProgress} max="100" />
@@ -256,8 +336,10 @@ function App() {
                               )
                             }
                           />
+
                           <span>{topic}</span>
-                          {isCompleted && <small>Completed</small>}
+
+                          {isCompleted && <small>✓ Completed</small>}
                         </label>
                       )
                     })}
@@ -266,23 +348,111 @@ function App() {
               }
             )}
 
-            {progressLoading && <p>Updating learning progress...</p>}
+            {progressLoading && (
+              <p>Updating learning progress...</p>
+            )}
           </section>
 
+          {/* Interview preparation and AI evaluation */}
           <section className="interview-section">
             <h2>Interview Preparation</h2>
+
             <p>
-              Practice these questions based on the skills you need to improve.
+              Practice these questions and get AI-powered feedback on your
+              answers.
             </p>
 
             {interviewLoading ? (
               <p>Loading interview questions...</p>
             ) : interviewQuestions.length > 0 ? (
               interviewQuestions.map((item, index) => (
-                <div className="interview-card" key={`${item.skill}-${index}`}>
+                <div
+                  className="interview-card"
+                  key={`${item.skill}-${index}`}
+                >
                   <span className="skill-tag">{item.skill}</span>
+
                   <h3>Question {index + 1}</h3>
+
                   <p>{item.question}</p>
+
+                  <textarea
+                    className="answer-textarea"
+                    placeholder="Write your answer here..."
+                    rows="5"
+                    value={interviewAnswers[index] || ''}
+                    onChange={(event) =>
+                      setInterviewAnswers((previous) => ({
+                        ...previous,
+                        [index]: event.target.value,
+                      }))
+                    }
+                  />
+
+                  <button
+                    className="evaluate-button"
+                    onClick={() =>
+                      handleEvaluateAnswer(
+                        item.question,
+                        item.skill,
+                        index
+                      )
+                    }
+                    disabled={evaluatingQuestion === index}
+                  >
+                    {evaluatingQuestion === index
+                      ? 'Evaluating...'
+                      : 'Evaluate My Answer'}
+                  </button>
+
+                  {answerEvaluations[index] && (
+                    <div className="evaluation-result">
+                      <h3>AI Evaluation</h3>
+
+                      <div className="evaluation-score">
+                        Score: {answerEvaluations[index].score}/100
+                      </div>
+
+                      <h4>Technical Accuracy</h4>
+                      <p>
+                        {answerEvaluations[index].technical_accuracy}
+                      </p>
+
+                      <h4>Completeness</h4>
+                      <p>{answerEvaluations[index].completeness}</p>
+
+                      <h4>Clarity</h4>
+                      <p>{answerEvaluations[index].clarity}</p>
+
+                      <h4>Strengths</h4>
+                      <ul>
+                        {answerEvaluations[index].strengths?.map(
+                          (strength, i) => (
+                            <li key={i}>{strength}</li>
+                          )
+                        )}
+                      </ul>
+
+                      <h4>Areas to Improve</h4>
+                      <ul>
+                        {answerEvaluations[index].improvements?.map(
+                          (improvement, i) => (
+                            <li key={i}>{improvement}</li>
+                          )
+                        )}
+                      </ul>
+
+                      <h4>Overall Feedback</h4>
+                      <p>
+                        {answerEvaluations[index].overall_feedback}
+                      </p>
+
+                      <h4>Suggested Stronger Answer</h4>
+                      <p>
+                        {answerEvaluations[index].suggested_answer}
+                      </p>
+                    </div>
+                  )}
                 </div>
               ))
             ) : (
