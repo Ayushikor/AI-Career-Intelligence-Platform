@@ -1,13 +1,18 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
+
+const API_URL = 'http://127.0.0.1:8000'
+const STORAGE_KEY = 'careerPlatformLastCandidate'
 
 function App() {
   const [resume, setResume] = useState(null)
+  const [savedResumeName, setSavedResumeName] = useState('')
   const [jobDescription, setJobDescription] = useState('')
   const [analysis, setAnalysis] = useState(null)
   const [interviewQuestions, setInterviewQuestions] = useState([])
   const [loading, setLoading] = useState(false)
+  const [restoring, setRestoring] = useState(true)
   const [error, setError] = useState('')
   const [progressLoading, setProgressLoading] = useState(false)
   const [interviewLoading, setInterviewLoading] = useState(false)
@@ -15,46 +20,52 @@ function App() {
   const [answerEvaluations, setAnswerEvaluations] = useState({})
   const [evaluatingQuestion, setEvaluatingQuestion] = useState(null)
 
-  // Analyze the uploaded resume
-  const handleAnalyze = async (event) => {
-    event.preventDefault()
+  // Restore the latest candidate after a browser refresh
+  useEffect(() => {
+    const restoreDashboard = async () => {
+      try {
+        const savedData = localStorage.getItem(STORAGE_KEY)
 
-    if (!resume || !jobDescription.trim()) {
-      setError('Please upload a PDF resume and enter a job description.')
-      return
-    }
+        if (!savedData) return
 
-    setLoading(true)
-    setError('')
-    setAnalysis(null)
-    setInterviewQuestions([])
-    setInterviewAnswers({})
-    setAnswerEvaluations({})
+        const savedCandidate = JSON.parse(savedData)
+        const candidateId = Number(savedCandidate.candidate_id)
 
-    const formData = new FormData()
-    formData.append('resume', resume)
-    formData.append('job_description', jobDescription)
+        if (!Number.isInteger(candidateId) || candidateId <= 0) {
+          localStorage.removeItem(STORAGE_KEY)
+          return
+        }
 
-    try {
-      const response = await fetch('http://127.0.0.1:8000/upload-resume', {
-        method: 'POST',
-        body: formData,
-      })
+        setJobDescription(savedCandidate.job_description || '')
+        setSavedResumeName(savedCandidate.resume_name || '')
 
-      const data = await response.json()
+        const response = await fetch(
+          `${API_URL}/candidates/${candidateId}/analysis`
+        )
 
-      if (!response.ok) {
-        throw new Error(data.detail || 'Resume analysis failed.')
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.detail || 'Could not restore saved analysis.')
+        }
+
+        setAnalysis({
+          ...data,
+          candidate_id: candidateId,
+        })
+
+        await fetchInterviewQuestions(candidateId)
+      } catch (err) {
+        setError(
+          `${err.message} Please check that the backend is running.`
+        )
+      } finally {
+        setRestoring(false)
       }
-
-      setAnalysis(data)
-      await fetchInterviewQuestions(data.candidate_id)
-    } catch (err) {
-      setError(err.message || 'Something went wrong.')
-    } finally {
-      setLoading(false)
     }
-  }
+
+    restoreDashboard()
+  }, [])
 
   // Fetch interview questions for the candidate
   const fetchInterviewQuestions = async (candidateId) => {
@@ -64,7 +75,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://127.0.0.1:8000/candidates/${candidateId}/interview-questions`
+        `${API_URL}/candidates/${candidateId}/interview-questions`
       )
 
       const data = await response.json()
@@ -78,6 +89,61 @@ function App() {
       setError(err.message || 'Could not load interview questions.')
     } finally {
       setInterviewLoading(false)
+    }
+  }
+
+  // Analyze the uploaded resume
+  const handleAnalyze = async (event) => {
+    event.preventDefault()
+
+    if (!resume || !jobDescription.trim()) {
+      setError('Please upload a PDF resume and enter a job description.')
+      return
+    }
+
+    setLoading(true)
+    setError('')
+    setInterviewQuestions([])
+    setInterviewAnswers({})
+    setAnswerEvaluations({})
+
+    const formData = new FormData()
+    formData.append('resume', resume)
+    formData.append('job_description', jobDescription)
+
+    try {
+      const response = await fetch(`${API_URL}/upload-resume`, {
+        method: 'POST',
+        body: formData,
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Resume analysis failed.')
+      }
+
+      if (!data.candidate_id) {
+        throw new Error('The server did not return a candidate ID.')
+      }
+
+      // Remember the candidate ID and upload details
+      const savedData = {
+        candidate_id: data.candidate_id,
+        resume_name: resume.name,
+        job_description: jobDescription,
+      }
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData))
+
+      setSavedResumeName(resume.name)
+      setAnalysis(data)
+
+      await fetchInterviewQuestions(data.candidate_id)
+    } catch (err) {
+      setError(err.message || 'Something went wrong.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -95,7 +161,7 @@ function App() {
 
     try {
       const response = await fetch(
-        'http://127.0.0.1:8000/evaluate-interview-answer',
+        `${API_URL}/evaluate-interview-answer`,
         {
           method: 'POST',
           headers: {
@@ -145,7 +211,7 @@ function App() {
       const candidateId = analysis.candidate_id
 
       const response = await fetch(
-        `http://127.0.0.1:8000/candidates/${candidateId}/progress`,
+        `${API_URL}/candidates/${candidateId}/progress`,
         {
           method: 'PUT',
           headers: {
@@ -161,9 +227,8 @@ function App() {
         throw new Error(data.detail || 'Could not update progress.')
       }
 
-      // Get the latest saved analysis from the backend
       const analysisResponse = await fetch(
-        `http://127.0.0.1:8000/candidates/${candidateId}/analysis`
+        `${API_URL}/candidates/${candidateId}/analysis`
       )
 
       const latestAnalysis = await analysisResponse.json()
@@ -174,12 +239,10 @@ function App() {
         )
       }
 
-      // Update the dashboard with the latest saved data
-      setAnalysis((previous) => ({
-        ...previous,
+      setAnalysis({
         ...latestAnalysis,
         candidate_id: candidateId,
-      }))
+      })
     } catch (err) {
       setError(err.message || 'Could not update progress.')
     } finally {
@@ -200,7 +263,10 @@ function App() {
         <p>Track your skills, career readiness, and learning progress.</p>
       </header>
 
-      {/* Dashboard statistics */}
+      {restoring && (
+        <p>Restoring your previous career dashboard...</p>
+      )}
+
       {analysis && (
         <section className="stats-grid">
           <div className="stat-card">
@@ -220,13 +286,18 @@ function App() {
         </section>
       )}
 
-      {/* Resume upload form */}
       <section className="analysis-section">
         <h2>Analyze Your Resume</h2>
         <p>
           Upload your resume and enter a job description to discover your skill
           gaps.
         </p>
+
+        {savedResumeName && (
+          <p>
+            Previously analyzed resume: <strong>{savedResumeName}</strong>
+          </p>
+        )}
 
         <form onSubmit={handleAnalyze}>
           <label htmlFor="resume">Upload Resume (PDF)</label>
@@ -235,7 +306,7 @@ function App() {
             id="resume"
             type="file"
             accept=".pdf,application/pdf"
-            onChange={(event) => setResume(event.target.files[0])}
+            onChange={(event) => setResume(event.target.files[0] || null)}
           />
 
           <label htmlFor="jobDescription">Job Description</label>
@@ -248,7 +319,7 @@ function App() {
             rows="6"
           />
 
-          <button type="submit" disabled={loading}>
+          <button type="submit" disabled={loading || restoring}>
             {loading ? 'Analyzing...' : 'Analyze Resume'}
           </button>
         </form>
@@ -258,7 +329,6 @@ function App() {
 
       {analysis && (
         <>
-          {/* Resume analysis results */}
           <section className="results-section">
             <h2>Your Resume Analysis Results</h2>
 
@@ -296,7 +366,6 @@ function App() {
             ))}
           </section>
 
-          {/* Interactive learning roadmap */}
           <section className="learning-section">
             <h2>Your Interactive Learning Journey</h2>
             <p>Complete each topic to track your learning progress.</p>
@@ -309,7 +378,9 @@ function App() {
                   analysis.progress_report?.[skill]?.progress_percentage ?? 0
 
                 const completedTopics =
-                  analysis.completed_topics?.[skill] || []
+                  analysis.progress_report?.[skill]?.completed_topics_list ||
+                  analysis.completed_topics?.[skill] ||
+                  []
 
                 return (
                   <div className="learning-card" key={skill}>
@@ -353,7 +424,6 @@ function App() {
             )}
           </section>
 
-          {/* Interview preparation and AI evaluation */}
           <section className="interview-section">
             <h2>Interview Preparation</h2>
 
@@ -414,9 +484,7 @@ function App() {
                       </div>
 
                       <h4>Technical Accuracy</h4>
-                      <p>
-                        {answerEvaluations[index].technical_accuracy}
-                      </p>
+                      <p>{answerEvaluations[index].technical_accuracy}</p>
 
                       <h4>Completeness</h4>
                       <p>{answerEvaluations[index].completeness}</p>
@@ -443,14 +511,10 @@ function App() {
                       </ul>
 
                       <h4>Overall Feedback</h4>
-                      <p>
-                        {answerEvaluations[index].overall_feedback}
-                      </p>
+                      <p>{answerEvaluations[index].overall_feedback}</p>
 
                       <h4>Suggested Stronger Answer</h4>
-                      <p>
-                        {answerEvaluations[index].suggested_answer}
-                      </p>
+                      <p>{answerEvaluations[index].suggested_answer}</p>
                     </div>
                   )}
                 </div>
