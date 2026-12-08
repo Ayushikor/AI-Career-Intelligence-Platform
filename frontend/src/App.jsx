@@ -1,9 +1,12 @@
 
 import { useEffect, useState } from 'react'
 import './App.css'
+import Auth from './Auth'
 
 const API_URL = 'http://127.0.0.1:8000'
 const STORAGE_KEY = 'careerPlatformLastCandidate'
+const TOKEN_KEY = 'careerPlatformToken'
+const USER_KEY = 'careerPlatformUser'
 
 function App() {
   const [resume, setResume] = useState(null)
@@ -20,62 +23,77 @@ function App() {
   const [answerEvaluations, setAnswerEvaluations] = useState({})
   const [evaluatingQuestion, setEvaluatingQuestion] = useState(null)
 
-  // Restore the latest candidate after a browser refresh
-  useEffect(() => {
-    const restoreDashboard = async () => {
-      try {
-        const savedData = localStorage.getItem(STORAGE_KEY)
+  // Restore authentication from the current browser session
+  const [authToken, setAuthToken] = useState(
+    () => sessionStorage.getItem(TOKEN_KEY)
+  )
 
-        if (!savedData) return
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(USER_KEY))
+    } catch {
+      return null
+    }
+  })
 
-        const savedCandidate = JSON.parse(savedData)
-        const candidateId = Number(savedCandidate.candidate_id)
+  // Handle successful login
+  const handleLogin = (data) => {
+    const user = data.user
 
-        if (!Number.isInteger(candidateId) || candidateId <= 0) {
-          localStorage.removeItem(STORAGE_KEY)
-          return
-        }
-
-        setJobDescription(savedCandidate.job_description || '')
-        setSavedResumeName(savedCandidate.resume_name || '')
-
-        const response = await fetch(
-          `${API_URL}/candidates/${candidateId}/analysis`
-        )
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.detail || 'Could not restore saved analysis.')
-        }
-
-        setAnalysis({
-          ...data,
-          candidate_id: candidateId,
-        })
-
-        await fetchInterviewQuestions(candidateId)
-      } catch (err) {
-        setError(
-          `${err.message} Please check that the backend is running.`
-        )
-      } finally {
-        setRestoring(false)
-      }
+    if (!user || !user.id) {
+      setError('Login response did not contain valid user information.')
+      return
     }
 
-    restoreDashboard()
-  }, [])
+    sessionStorage.setItem(TOKEN_KEY, data.access_token)
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user))
+
+    setAuthToken(data.access_token)
+    setCurrentUser(user)
+    setError('')
+    setAnalysis(null)
+    setInterviewQuestions([])
+    setInterviewAnswers({})
+    setAnswerEvaluations({})
+    setSavedResumeName('')
+    setJobDescription('')
+    setResume(null)
+    setRestoring(true)
+  }
+
+  // Handle logout
+  const handleLogout = () => {
+    sessionStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(USER_KEY)
+
+    setAuthToken(null)
+    setCurrentUser(null)
+
+    setAnalysis(null)
+    setInterviewQuestions([])
+    setInterviewAnswers({})
+    setAnswerEvaluations({})
+    setSavedResumeName('')
+    setJobDescription('')
+    setResume(null)
+    setError('')
+    setRestoring(false)
+  }
 
   // Fetch interview questions for the candidate
   const fetchInterviewQuestions = async (candidateId) => {
-    if (!candidateId) return
+    if (!candidateId || !authToken) return
 
     setInterviewLoading(true)
 
     try {
       const response = await fetch(
-        `${API_URL}/candidates/${candidateId}/interview-questions`
+        `${API_URL}/candidates/${candidateId}/interview-questions`,
+        {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+          },
+        }
       )
 
       const data = await response.json()
@@ -92,12 +110,89 @@ function App() {
     }
   }
 
+  // Restore the logged-in user's dashboard after login or refresh
+  useEffect(() => {
+    let cancelled = false
+
+    const restoreDashboard = async () => {
+      if (!authToken || !currentUser) {
+        setRestoring(false)
+        return
+      }
+
+      try {
+        const userStorageKey = `${STORAGE_KEY}_${currentUser.id}`
+        const savedData = localStorage.getItem(userStorageKey)
+
+        if (!savedData) return
+
+        const savedCandidate = JSON.parse(savedData)
+        const candidateId = Number(savedCandidate.candidate_id)
+
+        if (!Number.isInteger(candidateId) || candidateId <= 0) {
+          localStorage.removeItem(userStorageKey)
+          return
+        }
+
+        if (cancelled) return
+
+        setJobDescription(savedCandidate.job_description || '')
+        setSavedResumeName(savedCandidate.resume_name || '')
+
+        const response = await fetch(
+          `${API_URL}/candidates/${candidateId}/analysis`,
+          {
+            headers: {
+              Authorization: `Bearer ${authToken}`,
+            },
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.detail || 'Could not restore saved analysis.')
+        }
+
+        if (cancelled) return
+
+        setAnalysis({
+          ...data,
+          candidate_id: candidateId,
+        })
+
+        await fetchInterviewQuestions(candidateId)
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            `${err.message} Please check your login and make sure the backend is running.`
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setRestoring(false)
+        }
+      }
+    }
+
+    restoreDashboard()
+
+    return () => {
+      cancelled = true
+    }
+  }, [authToken, currentUser])
+
   // Analyze the uploaded resume
   const handleAnalyze = async (event) => {
     event.preventDefault()
 
     if (!resume || !jobDescription.trim()) {
       setError('Please upload a PDF resume and enter a job description.')
+      return
+    }
+
+    if (!authToken || !currentUser) {
+      setError('Please log in before analyzing your resume.')
       return
     }
 
@@ -114,6 +209,9 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/upload-resume`, {
         method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
         body: formData,
       })
 
@@ -127,14 +225,17 @@ function App() {
         throw new Error('The server did not return a candidate ID.')
       }
 
-      // Remember the candidate ID and upload details
+      // Remember this candidate under the current user's account
       const savedData = {
         candidate_id: data.candidate_id,
         resume_name: resume.name,
         job_description: jobDescription,
       }
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedData))
+      localStorage.setItem(
+        `${STORAGE_KEY}_${currentUser.id}`,
+        JSON.stringify(savedData)
+      )
 
       setSavedResumeName(resume.name)
       setAnalysis(data)
@@ -216,6 +317,7 @@ function App() {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
           },
           body: JSON.stringify({ skill, topic }),
         }
@@ -228,7 +330,12 @@ function App() {
       }
 
       const analysisResponse = await fetch(
-        `${API_URL}/candidates/${candidateId}/analysis`
+        `${API_URL}/candidates/${candidateId}/analysis`,
+        {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+          },
+        }
       )
 
       const latestAnalysis = await analysisResponse.json()
@@ -256,11 +363,24 @@ function App() {
       ? analysis.overall_progress
       : analysis?.overall_progress?.overall_progress ?? 0
 
+  // Display login or registration before the dashboard
+  if (!authToken || !currentUser) {
+    return <Auth onLogin={handleLogin} />
+  }
+
   return (
     <div className="app-container">
       <header className="dashboard-header">
         <h1>Career Dashboard</h1>
         <p>Track your skills, career readiness, and learning progress.</p>
+
+        <p>
+          Logged in as: <strong>{currentUser.full_name}</strong>
+        </p>
+
+        <button type="button" onClick={handleLogout}>
+          Log Out
+        </button>
       </header>
 
       {restoring && (
