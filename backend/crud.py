@@ -1,12 +1,16 @@
+
 import json
 
 from sqlalchemy.orm import Session
 
 from backend import models
+from backend.models import User
+from backend.auth import hash_password
 
 
 def create_candidate(
     db: Session,
+    user_id: int,
     filename: str,
     resume_skills: list,
     required_skills: list,
@@ -15,6 +19,7 @@ def create_candidate(
     analysis_result: dict
 ):
     candidate = models.Candidate(
+        user_id=user_id,
         filename=filename,
         resume_skills=", ".join(resume_skills),
         required_skills=", ".join(required_skills),
@@ -46,6 +51,7 @@ def get_candidate_analysis(db: Session, candidate_id: int):
         models.CandidateAnalysis.candidate_id == candidate_id
     ).first()
 
+
 def update_candidate_analysis(
     db: Session,
     candidate_id: int,
@@ -62,3 +68,40 @@ def update_candidate_analysis(
     db.refresh(candidate_analysis)
 
     return candidate_analysis
+
+
+def get_user_by_email(db: Session, email: str):
+    return db.query(User).filter(
+        User.email == email.lower()
+    ).first()
+
+
+def create_user(
+    db: Session,
+    full_name: str,
+    email: str,
+    password: str
+):
+    hashed_password = hash_password(password)
+
+    user = User(
+        full_name=full_name,
+        email=email.lower(),
+        hashed_password=hashed_password
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+def get_candidate_for_user(
+    db: Session,
+    candidate_id: int,
+    user_id: int
+):
+    return db.query(models.Candidate).filter(
+        models.Candidate.id == candidate_id,
+        models.Candidate.user_id == user_id
+    ).first()

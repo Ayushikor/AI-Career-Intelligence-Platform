@@ -1,4 +1,6 @@
 
+import json
+
 import pytest
 
 from fastapi.testclient import TestClient
@@ -62,6 +64,36 @@ def client(test_db, monkeypatch):
     )
 
     with TestClient(app) as test_client:
+        # Register a test user.
+        register_response = test_client.post(
+            "/register",
+            json={
+                "full_name": "Test User",
+                "email": "pytest@example.com",
+                "password": "TestPassword123"
+            }
+        )
+
+        assert register_response.status_code == 200
+
+        # Log in and obtain a fresh token.
+        login_response = test_client.post(
+            "/login",
+            json={
+                "email": "pytest@example.com",
+                "password": "TestPassword123"
+            }
+        )
+
+        assert login_response.status_code == 200
+
+        token = login_response.json()["access_token"]
+
+        # Automatically authenticate protected requests.
+        test_client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
         yield test_client
 
     app.dependency_overrides.clear()
@@ -69,19 +101,16 @@ def client(test_db, monkeypatch):
 
 def test_root_endpoint(client):
     response = client.get("/")
-
     assert response.status_code == 200
 
 
 def test_health_endpoint(client):
     response = client.get("/health")
-
     assert response.status_code == 200
 
 
 def test_analyze_candidate_endpoint(client):
     response = client.get("/analyze-candidate")
-
     assert response.status_code == 200
 
 
@@ -160,6 +189,7 @@ def test_successful_resume_upload_and_database_save(client, test_db):
 
     assert saved_candidate is not None
     assert saved_candidate.filename == "test_resume.pdf"
+    assert saved_candidate.user_id == 1
 
     saved_analysis = test_db.query(models.CandidateAnalysis).filter(
         models.CandidateAnalysis.candidate_id == result["candidate_id"]
@@ -168,13 +198,17 @@ def test_successful_resume_upload_and_database_save(client, test_db):
     assert saved_analysis is not None
 
 
-
-import json
-
-
 @pytest.fixture
 def candidate_with_learning_plan(test_db):
+    # Find the authenticated test user.
+    test_user = test_db.query(models.User).filter_by(
+        email="pytest@example.com"
+    ).first()
+
+    assert test_user is not None
+
     candidate = models.Candidate(
+        user_id=test_user.id,
         filename="learning_test.pdf",
         resume_skills="Python, SQL",
         required_skills="Python, SQL",

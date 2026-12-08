@@ -1,14 +1,22 @@
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
 
 import tempfile
 import os
 import json
 
-from backend import crud, models
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+from pydantic import BaseModel, EmailStr, Field
+
+from backend import crud
 from backend.database import get_db
+from backend.crud import get_user_by_email, create_user
+from backend.auth import (
+    verify_password,
+    create_access_token,
+    get_current_user
+)
+from backend.models import User
 
 from ml.candidate_skill_analyzer import analyze_candidate
 from ml.mock_interview_generator import generate_interview_questions
@@ -21,7 +29,7 @@ from ml.learning_progress_tracker import (
     generate_progress_summary
 )
 
-# Create FastAPI application
+
 app = FastAPI(
     title="AI Career Intelligence Platform",
     description="An AI-powered career analysis and adaptive learning platform",
@@ -36,9 +44,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+class UserRegister(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=72)
+
+
 class TopicCompletionRequest(BaseModel):
     skill: str
     topic: str
+
 
 class InterviewAnswerRequest(BaseModel):
     question: str
@@ -53,6 +74,7 @@ def home():
         "status": "Backend is running successfully"
     }
 
+
 @app.get("/health")
 def health_check():
     return {
@@ -63,7 +85,6 @@ def health_check():
 
 @app.get("/analyze-candidate")
 def candidate_analysis():
-
     pdf_path = "datasets/Alex Johnson - Data Analyst Resume.pdf"
 
     job_description = """
@@ -86,31 +107,27 @@ def candidate_analysis():
     return result
 
 
-
 @app.post("/upload-resume")
 async def upload_resume(
     resume: UploadFile = File(...),
     job_description: str = Form(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    # Check whether the uploaded file is a PDF
     if not resume.filename or not resume.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail="Please upload a PDF file."
         )
 
-    # Read the uploaded file
     contents = await resume.read()
 
-    # Check file size (maximum 5 MB)
     if len(contents) > 5 * 1024 * 1024:
         raise HTTPException(
             status_code=413,
             detail="PDF must be 5 MB or smaller."
         )
 
-    # Check whether the file has a PDF signature
     if not contents.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=400,
@@ -120,7 +137,6 @@ async def upload_resume(
     temp_path = None
 
     try:
-        # Save the uploaded PDF temporarily
         with tempfile.NamedTemporaryFile(
             delete=False,
             suffix=".pdf"
@@ -128,7 +144,6 @@ async def upload_resume(
             temp_file.write(contents)
             temp_path = temp_file.name
 
-        # Analyze the uploaded resume
         result = analyze_candidate(temp_path, job_description)
 
         if result is None:
@@ -137,9 +152,9 @@ async def upload_resume(
                 detail="Could not analyze the uploaded resume."
             )
 
-        # Save the candidate and complete analysis in the database
         saved_candidate = crud.create_candidate(
             db=db,
+            user_id=current_user.id,
             filename=resume.filename,
             resume_skills=result["resume_skills"],
             required_skills=result["required_skills"],
@@ -148,27 +163,34 @@ async def upload_resume(
             analysis_result=result
         )
 
-        # Include the database ID in the API response
         result["candidate_id"] = saved_candidate.id
 
         return result
 
     finally:
-        # Delete the temporary PDF after analysis
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
-
 
 
 @app.get("/candidates/{candidate_id}/analysis")
 def get_candidate_analysis(
     candidate_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    saved_analysis = crud.get_candidate_analysis(
+    candidate = crud.get_candidate_for_user(
         db,
-        candidate_id
+        candidate_id,
+        current_user.id
     )
+
+    if candidate is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Candidate not found."
+        )
+
+    saved_analysis = crud.get_candidate_analysis(db, candidate_id)
 
     if saved_analysis is None:
         raise HTTPException(
@@ -183,8 +205,21 @@ def get_candidate_analysis(
 def complete_learning_topic(
     candidate_id: int,
     request: TopicCompletionRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+    candidate = crud.get_candidate_for_user(
+        db,
+        candidate_id,
+        current_user.id
+    )
+
+    if candidate is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Candidate not found."
+        )
+
     saved_analysis = crud.get_candidate_analysis(db, candidate_id)
 
     if saved_analysis is None:
@@ -194,7 +229,6 @@ def complete_learning_topic(
         )
 
     analysis = json.loads(saved_analysis.analysis_json)
-
     learning_plan = analysis.get("learning_plan", {})
 
     if request.skill not in learning_plan:
@@ -251,8 +285,21 @@ def complete_learning_topic(
 @app.get("/candidates/{candidate_id}/interview-questions")
 def get_interview_questions(
     candidate_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+    candidate = crud.get_candidate_for_user(
+        db,
+        candidate_id,
+        current_user.id
+    )
+
+    if candidate is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Candidate not found."
+        )
+
     saved_analysis = crud.get_candidate_analysis(db, candidate_id)
 
     if saved_analysis is None:
@@ -262,7 +309,6 @@ def get_interview_questions(
         )
 
     analysis = json.loads(saved_analysis.analysis_json)
-
     missing_skills = analysis.get("missing_skills", [])
 
     questions = generate_interview_questions(missing_skills)
@@ -276,7 +322,6 @@ def get_interview_questions(
 
 @app.post("/evaluate-interview-answer")
 def evaluate_answer(request: InterviewAnswerRequest):
-
     if not request.question.strip():
         raise HTTPException(
             status_code=400,
@@ -302,8 +347,89 @@ def evaluate_answer(request: InterviewAnswerRequest):
             "evaluation": evaluation
         }
 
-    except Exception as error:
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=f"Interview evaluation failed: {str(error)}"
+            detail="Interview evaluation failed."
         )
+
+
+@app.post("/register")
+def register_user(
+    user: UserRegister,
+    db: Session = Depends(get_db)
+):
+    existing_user = get_user_by_email(db, user.email)
+
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Email is already registered"
+        )
+
+    new_user = create_user(
+        db=db,
+        full_name=user.full_name,
+        email=user.email,
+        password=user.password
+    )
+
+    return {
+        "message": "User registered successfully",
+        "user": {
+            "id": new_user.id,
+            "full_name": new_user.full_name,
+            "email": new_user.email
+        }
+    }
+
+
+@app.post("/login")
+def login_user(
+    user: UserLogin,
+    db: Session = Depends(get_db)
+):
+    existing_user = get_user_by_email(db, user.email)
+
+    if not existing_user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    password_valid = verify_password(
+        user.password,
+        existing_user.hashed_password
+    )
+
+    if not password_valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    access_token = create_access_token(
+        data={"sub": str(existing_user.id)}
+    )
+
+    return {
+        "message": "Login successful",
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": existing_user.id,
+            "full_name": existing_user.full_name,
+            "email": existing_user.email
+        }
+    }
+
+
+@app.get("/profile")
+def get_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return {
+        "id": current_user.id,
+        "full_name": current_user.full_name,
+        "email": current_user.email
+    }
